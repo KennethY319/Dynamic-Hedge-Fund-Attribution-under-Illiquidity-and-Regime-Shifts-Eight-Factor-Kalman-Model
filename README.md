@@ -1,9 +1,4 @@
-# Dynamic Hedge Fund Risk Attribution Using Kalman Filter and BKT 8-Factor Model
-
-[![Open In Colab](https://google.com)](https://google.com)
-![Python](https://shields.io)
-![Statsmodels](https://shields.io)
-![License](https://shields.io)
+# Multi-Factor-Hedge-Fund-Performance-Attribution-under-Illiquidity-and-Regime-Shifts
 
 An institutional **Returns-Based Style Analysis (RBSA)** and dynamic risk attribution engine built for Fund-of-Funds (FoF) managers and quantitative allocators. This repository combines **Geltner AR(1) return un-smoothing**, the **Buraschi–Kosowski–Trojani (BKT, 2013) 8-factor hedge fund model**, and a **Maximum Likelihood State-Space Kalman Filter & Rauch–Tung–Striebel (RTS) Smoother** to separate true manager alpha (\(\alpha_t\)) from time-varying factor exposures (\(\beta_{k,t}\)).
 

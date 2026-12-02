@@ -1,11 +1,6 @@
 # Multi-Factor-Hedge-Fund-Performance-Attribution-under-Illiquidity-and-Regime-Shifts
 State-Space-Kalman-Filter-and-RTS-Smoother-for-Buraschi-Kosowski-Trojani-8-Factor-Model
 
-[![Open In Colab](https://google.com)](https://google.com)
-![Python](https://shields.io)
-![Statsmodels](https://shields.io)
-![License](https://shields.io)
-
 An institutional **Returns-Based Style Analysis (RBSA)** and risk attribution engine built for Fund-of-Funds (FoF) managers and quantitative allocators. This repository combines **Geltner AR(1) return un-smoothing**, the **Buraschi–Kosowski–Trojani (BKT, 2013) 8-factor hedge fund model**, and a **Maximum Likelihood State-Space Kalman Filter & Rauch–Tung–Striebel (RTS) Smoother** to track time-varying manager alpha (\(\alpha_t\)) and dynamic factor exposures (\(\beta_{k,t}\)).
 
 ---

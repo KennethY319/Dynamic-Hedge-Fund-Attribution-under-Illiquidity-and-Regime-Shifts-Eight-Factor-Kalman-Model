@@ -47,6 +47,18 @@ Formulated via `statsmodels.tsa.statespace.MLEModel`:
 
 ---
 
+## 🧪 Synthetic Simulation Calibration
+
+To allow immediate execution without external API keys, the notebook simulates **144 months (12 years)** of hedge fund returns using stylized monthly moments (μ, σ) calibrated to historical U.S. factor distributions documented in the academic literature:
+* **`MKT` & `SMB`:** Calibrated to long-run equity market and size moments from the *Kenneth R. French Data Library*.
+* **`BOND` & `CREDIT`:** Calibrated to historical monthly yield and credit spread changes from *FRED* and Fung & Hsieh (2004).
+* **`PTFSBD`, `PTFSFX`, `PTFSCOM`:** Calibrated to the primitive trend-following lookback straddle moments in Fung & Hsieh (2001, 2004) and *David Hsieh’s Hedge Fund Data Library*.
+* **`CORR`:** Calibrated to the correlation risk factor summary statistics in Buraschi, Kosowski, & Trojani (2013).
+
+*(Note: Factors in the baseline simulation are drawn independently; for live empirical analysis, replace the synthetic generator with the empirical data sources below.)*
+
+---
+
 ## 📂 Repository Structure
 
 ```text
@@ -95,6 +107,7 @@ To adapt the simulation pipeline to live hedge fund returns:
 
 ## 📖 References
 * **Buraschi, A., Kosowski, R., & Trojani, F. (2013).** *When There Is No Place to Hide: Correlation Risk and the Cross-Section of Hedge Fund Returns.* Review of Financial Studies, 27(2), 581–616.
+* **Fung, W., & Hsieh, D. A. (2004).** *Hedge Fund Benchmarks: A Risk-Based Approach.* Financial Analysts Journal, 60(5), 65–80.
 * **Fung, W., & Hsieh, D. A. (2001).** *The Risk in Hedge Fund Strategies: Theory and Evidence from Trend Followers.* Review of Financial Studies, 14(2), 313–341.
 * **Geltner, D. (1993).** *Estimating Market Values from Appraised Values without Assuming an Efficient Market.* Journal of Real Estate Research, 8(3), 325–345.
 

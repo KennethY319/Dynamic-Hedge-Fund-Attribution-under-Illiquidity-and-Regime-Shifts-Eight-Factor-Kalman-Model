@@ -1,6 +1,8 @@
 # Multi-Factor-Hedge-Fund-Performance-Attribution-under-Illiquidity-and-Regime-Shifts
 
-An institutional **Returns-Based Style Analysis (RBSA)** and dynamic risk attribution engine built for Fund-of-Funds (FoF) managers and quantitative allocators. This repository combines **Geltner AR(1) return un-smoothing**, the **Buraschi–Kosowski–Trojani (BKT, 2013) 8-factor hedge fund model**, and a **Maximum Likelihood State-Space Kalman Filter & Rauch–Tung–Striebel (RTS) Smoother** to separate true manager alpha (\(\alpha_t\)) from time-varying factor exposures (\(\beta_{k,t}\)).
+An institutional **Returns-Based Style Analysis (RBSA)** and dynamic risk attribution framework built for Fund-of-Funds (FoF) managers and quantitative allocators. This repository combines **Geltner AR(1) return un-smoothing**, the **Buraschi–Kosowski–Trojani (BKT, 2013) 8-factor hedge fund model**, and a **Maximum Likelihood State-Space Kalman Filter & Rauch–Tung–Striebel (RTS) Smoother** to test how accurately state-space models separate true manager alpha from time-varying factor exposures.
+
+> **Current Project Scope:** At this stage, the repository focuses on validating the Kalman filter's capability to recover time-varying hedge fund risk exposures, regime shifts, and illiquidity smoothing across four simulated strategy archetypes. Live empirical factor ingestion and proprietary hedge fund return attribution are queued as the next phase once real-world fund performance data is integrated.
 
 ---
 
@@ -16,56 +18,49 @@ Standard static Ordinary Least Squares (OLS) regressions fail when evaluating he
 ## 🧠 Quantitative Methodology
 
 ### 1. Geltner AR(1) Return Un-Smoothing
-To strip out valuation lag prior to factor estimation, observed returns (\(R_t^{\text{obs}}\)) are de-smoothed using first-order autocorrelation (ρ, capped at 0.85):
+To strip out valuation lag prior to factor estimation, observed returns are de-smoothed using first-order autocorrelation (`rho`, capped at `0.85`):
 
-\[R_t^{\text{true}} = \frac{R_t^{\text{obs}} - \rho R_{t-1}^{\text{obs}}}{1 - \rho}\]
+```math
+R_t^{\text{true}} = \frac{R_t^{\text{obs}} - \rho R_{t-1}^{\text{obs}}}{1 - \rho}
+```
 
 ### 2. The Buraschi–Kosowski–Trojani (BKT) 8-Factor Framework
 Extends the classic 7-factor Fung–Hsieh hedge fund model with an explicit **Correlation Risk Factor (`CORR`)**:
 * **`MKT`:** Equity market excess return
 * **`SMB`:** Small-cap minus large-cap size spread
-* **`BOND`:** Monthly change in the 10-Year Treasury yield (\(\Delta \text{GS10}_t\))
-* **`CREDIT`:** Monthly change in the Baa corporate credit spread over the 10-Year Treasury (\(\Delta(\text{BAA}_t - \text{GS10}_t)\))
+* **`BOND`:** Monthly change in the 10-Year Treasury yield (`Δ GS10`)
+* **`CREDIT`:** Monthly change in the Baa corporate credit spread over the 10-Year Treasury (`Δ (BAA - GS10)`)
 * **`PTFSBD`:** Bond primitive trend-following lookback straddle
 * **`PTFSFX`:** Currency (FX) primitive trend-following lookback straddle
 * **`PTFSCOM`:** Commodity primitive trend-following lookback straddle
-* **`CORR`:** Correlation risk factor (equity dispersion / negative monthly change in CBOE `COR3M`)
+* **`CORR`:** Correlation risk factor (equity dispersion / short-correlation risk premium)
 
 ### 3. State-Space Kalman Filter & RTS Smoother
-Formulated via `statsmodels.tsa.statespace.MLEModel`:
+Formulated via `statsmodels.tsa.statespace.MLEModel` as a Time-Varying Parameter (TVP) system:
 
-\[\begin{aligned} y_t &= \alpha_t + \sum_{k=1}^{8} \beta_{k,t} F_{k,t} + \varepsilon_t, & \varepsilon_t &\sim \mathcal{N}(0, \sigma_{\text{obs}}^2) \\ \boldsymbol{\theta}_t &= \boldsymbol{\theta}_{t-1} + \boldsymbol{\eta}_t, & \boldsymbol{\eta}_t &\sim \mathcal{N}(\mathbf{0}, \mathbf{Q}) \end{aligned}\]
+```math
+y_t = \alpha_t + \sum_{k=1}^{8} \beta_{k,t} F_{k,t} + \varepsilon_t, \quad \varepsilon_t \sim \mathcal{N}(0, \sigma_{\text{obs}}^2)
+```
 
-* **Maximum Likelihood Estimation (MLE):** Calibrates idiosyncratic variance (\(\sigma_{\text{obs}}^2\)), alpha drift (\(\sigma_\alpha^2\)), and factor drift (\(\sigma_\beta^2\)) via `L-BFGS-B`.
-* **Forward Filter + Backward RTS Smoother:** Produces full-sample smoothed beta trajectories alongside dynamic standard errors (\(SE_{k,t}\)) and time-varying t-statistics (\(t_{k,t} = \beta_{k,t} / SE_{k,t}\)).
+```math
+\theta_t = \theta_{t-1} + \eta_t, \quad \eta_t \sim \mathcal{N}(0, Q)
+```
+
+* **Maximum Likelihood Estimation (MLE):** Calibrates idiosyncratic return variance, alpha drift speed, and factor drift speed via `L-BFGS-B`.
+* **Forward Filter + Backward RTS Smoother:** Produces full-sample smoothed beta trajectories alongside dynamic standard errors (`SE`) and time-varying t-statistics (`t = Beta / SE`).
 
 ---
 
 ## 🧪 Multi-Archetype Simulation Sandbox
 
-To validate parameter recovery before touching live data, the notebook simulates **144 months (12 years)** of monthly returns across **four distinct hedge fund archetypes** using stylized moments (μ, σ) calibrated to historical U.S. factor distributions:
+To stress-test parameter recovery across distinct investment styles, the notebook simulates **144 months (12 years)** of monthly excess returns across **four canonical hedge fund archetypes** using stylized moments calibrated to historical U.S. factor distributions:
 
-| Simulated Archetype | Key Latent Behaviors Modeled | Smoothing (ρ) | Idiosyncratic Vol |
+| Simulated Archetype | Key Latent Behaviors Modeled | Smoothing (`rho`) | Idiosyncratic Vol |
 | :--- | :--- | :---: | :---: |
-| **`Multi_Strategy_Arb`** | Equity `MKT` beta creep (0.15 → 0.45), structural short-credit (`CREDIT` = -0.30), cyclical short-correlation (`CORR` \(\in [0.15, 0.65]\)) | 0.35 | 1.20%/mo |
-| **`CTA_Trend_Follower`** | Near-zero `MKT`, dynamic rotation across `PTFSBD`, `PTFSFX`, and `PTFSCOM` straddles, long-correlation crisis tilt (`CORR` = -0.15) | 0.00 | 2.20%/mo |
-| **`Distressed_Private_Credit`** | Heavy `CREDIT` (-0.65) and `SMB` (+0.35) exposure, abrupt `MKT` regime jump (0.20 → 0.55) at month 60 | 0.60 | 1.40%/mo |
-| **`Equity_Long_Short`** | Structural net-long `MKT` (+0.55), size rotation (`SMB` +0.45 → -0.30), gradual alpha decay | 0.10 | 1.50%/mo |
-
----
-
-## 🌐 Live Empirical Data Pipeline & Custom CSV Upload
-
-The notebook includes an automated ingestion and diagnostic pipeline that pulls all 8 empirical factors directly from public institutional sources (no paid API keys required), plus an interactive uploader to evaluate any custom hedge fund track record:
-
-1. **Automated Source Fetchers & Diagnostics:**
-   * **`MKT`, `SMB`, `RF`:** [Kenneth R. French Data Library](https://dartmouth.edu) (`F-F_Research_Data_Factors_CSV.zip`)
-   * **`BOND`, `CREDIT`:** [Federal Reserve Economic Data (FRED)](https://stlouisfed.org) (`GS10` & `BAA`)
-   * **`PTFSBD`, `PTFSFX`, `PTFSCOM`:** [David A. Hsieh's Hedge Fund Data Library](https://duke.edu) (`TF-Fac.xls`)
-   * **`CORR`:** [Cboe COR3M Index Dashboard](https://cboe.com) / Yahoo Finance (`^COR3M`)
-2. **Public Liquid Proxy & Custom Fund CSV Upload:**
-   * Includes a live benchmark run on the **IQ Hedge Multi-Strategy Tracker ETF (`QAI`)**.
-   * Includes an interactive Google Colab uploader (`files.upload()`) that accepts any custom hedge fund CSV (`Date`, `Return`), auto-detects decimal vs. percentage formatting, aligns month-end timestamps, and generates full attribution reports and 3 × 3 confidence-band plots.
+| **`Multi_Strategy_Arb`** | Equity `MKT` beta creep (`0.15` → `0.45`), structural short-credit (`CREDIT = -0.30`), cyclical short-correlation (`CORR` between `0.15` and `0.65`) | `0.35` | `1.20%/mo` |
+| **`CTA_Trend_Follower`** | Near-zero `MKT`, dynamic rotation across `PTFSBD`, `PTFSFX`, and `PTFSCOM` straddles, long-correlation crisis tilt (`CORR = -0.15`) | `0.00` | `2.20%/mo` |
+| **`Distressed_Private_Credit`** | Heavy `CREDIT` (`-0.65`) and `SMB` (`+0.35`) exposure, abrupt `MKT` regime jump (`0.20` → `0.55`) at month 60 | `0.60` | `1.40%/mo` |
+| **`Equity_Long_Short`** | Structural net-long `MKT` (`+0.55`), size rotation (`SMB` `+0.45` → `-0.30`), gradual alpha decay | `0.10` | `1.50%/mo` |
 
 ---
 
@@ -73,7 +68,7 @@ The notebook includes an automated ingestion and diagnostic pipeline that pulls 
 
 ```text
 ├── notebooks/
-│   └── BKT_8Factor_Kalman_Attribution.ipynb   # Complete 9-section Google Colab notebook
+│   └── BKT_8Factor_Kalman_Attribution.ipynb   # Google Colab notebook with theory, simulation & plots
 ├── README.md                                  # Project documentation
 ├── requirements.txt                           # Python dependencies
 └── .gitignore                                 # Git ignore rules
@@ -85,7 +80,7 @@ The notebook includes an automated ingestion and diagnostic pipeline that pulls 
 
 ### Option 1: Run in Google Colab
 1. Open `notebooks/BKT_8Factor_Kalman_Attribution.ipynb` in Google Colab.
-2. Run cells sequentially (`Runtime` $\rightarrow$ `Run all`). Core scientific packages (`numpy`, `pandas`, `scipy`, `statsmodels`, `matplotlib`) come pre-installed, and the notebook installs `xlrd` and `yfinance` automatically for live data ingestion.
+2. Run all cells sequentially (`Runtime` → `Run all`). All required libraries (`numpy`, `pandas`, `scipy`, `statsmodels`, `matplotlib`) come pre-installed in Colab.
 
 ### Option 2: Run Locally
 ```bash
@@ -94,6 +89,15 @@ cd Dynamic-Hedge-Fund-Risk-Attribution-Using-Kalman-Filter-and-BKT-8-Factor-Mode
 pip install -r requirements.txt
 jupyter notebook notebooks/BKT_8Factor_Kalman_Attribution.ipynb
 ```
+
+---
+
+## 🗺️ Roadmap & Future Extensions
+* [x] Geltner AR(1) un-smoothing module for illiquid return series
+* [x] State-space Kalman filter & RTS smoother via `statsmodels` MLE
+* [x] Multi-archetype simulation benchmark (4 hedge fund styles + 95% confidence band visualizations)
+* [ ] Automated ingestion pipeline for live empirical BKT 8-factor data (Kenneth French, FRED, David Hsieh, CBOE `COR3M`)
+* [ ] Empirical backtesting on real-world hedge fund track records
 
 ---
 

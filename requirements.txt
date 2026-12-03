@@ -1,4 +1,5 @@
 # Requires 64-bit Python >=3.11; requirements files do not enforce interpreter versions.
+# Stress-test bias analysis and per-scenario plots use the numerical and plotting packages below.
 numpy>=1.24.0
 pandas>=2.2.0
 scipy>=1.10.0

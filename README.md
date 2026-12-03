@@ -78,6 +78,12 @@ In VS Code, open `hedgefund_risk_decomp.ipynb`, select `.venv311` as the kernel,
 
 `requirements.txt` lists the local Python packages, including the notebook kernel, public-data download/parsing dependencies, and `yfinance` for the optional QAI example. The custom-fund workflow uses a local CSV path and requires no Colab-specific package.
 
+## Research manuscript
+
+The research draft is in [`research_paper.tex`](./research_paper.tex), with references in [`research_paper.bib`](./research_paper.bib) and figures in [`paper_figures`](./paper_figures). Build the PDF with a LaTeX distribution using the `pdflatex → bibtex → pdflatex → pdflatex` recipe; keep the source, bibliography, and figure directory together.
+
+The figures and tables are snapshots of saved notebook outputs, not live links to the notebook; update them if the notebook results change. The QAI illustration uses unadjusted closing prices, not dividend-adjusted total returns. The manuscript is a research draft, and the synthetic results do not validate performance on actual hedge funds.
+
 ## References and data
 
 - Fung, W. and Hsieh, D. A. (2001). [The Risk in Hedge Fund Strategies: Theory and Evidence from Trend Followers](https://doi.org/10.1093/rfs/14.2.313).

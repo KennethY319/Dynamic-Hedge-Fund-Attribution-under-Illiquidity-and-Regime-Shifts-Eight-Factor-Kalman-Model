@@ -1,4 +1,4 @@
-# Dynamic Hedge Fund Style and Risk Attribution: An Eight-Factor Kalman Filter
+# Dynamic Hedge Fund Attribution under Illiquidity and Regime Shifts: An Eight-Factor Kalman Model
 
 A research notebook for returns-based style analysis, time-varying factor attribution, illiquidity smoothing, and portfolio risk analysis. The primary deliverable is [`hedgefund_risk_decomp.ipynb`](./hedgefund_risk_decomp.ipynb).
 

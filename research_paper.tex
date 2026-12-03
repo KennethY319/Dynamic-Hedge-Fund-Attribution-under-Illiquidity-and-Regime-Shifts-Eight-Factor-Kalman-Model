@@ -17,7 +17,7 @@ An Eight-Factor Kalman Model}
 \maketitle
 
 \begin{abstract}
-This paper examines a past-only workflow for estimating time-varying factor exposures and attributing returns when reported returns may be smoothed. An AR(1) transformation precedes a random-walk state-space model with an intercept and eight factor loadings. A synthetic portfolio illustrates linked return attribution and retrospective volatility contributions. Although estimated and synthetic-reference contributions both reconcile to a compounded excess return of 133.517\%, their component allocations differ substantially. In ten synthetic stress scenarios with 30 paired replications each, the filtered state-space estimator does not universally outperform expanding-window ordinary least squares (OLS): at baseline, OLS has lower normalized root-mean-squared error (NRMSE), while the filtered estimator has lower within-path normalized factor-bias magnitude. A moving-block-bootstrap exercise on the synthetic portfolio attains 63.92\% empirical coverage for nominal 90\% one-year intervals across 97 overlapping origins. An ETF example illustrates rolling attribution but uses unadjusted closing prices and cannot validate hedge-fund attribution. These results demonstrate conditional model and attribution trade-offs, not causal identification of alpha or general evidence of estimator superiority.
+This paper examines a past-only workflow for estimating time-varying factor exposures and attributing returns when reported returns may be smoothed. An AR(1) transformation precedes a random-walk state-space model with an intercept and eight factor loadings. A synthetic portfolio illustrates linked return attribution and retrospective volatility contributions. Although estimated and synthetic-reference contributions both reconcile to a compounded excess return of 133.517\%, their component allocations differ substantially. In ten synthetic stress scenarios with 30 paired replications each, the filtered state-space estimator does not universally outperform expanding-window ordinary least squares (OLS): at baseline, OLS has lower normalized root-mean-squared error (NRMSE), while the filtered estimator has lower within-path normalized factor-bias magnitude. A moving-block-bootstrap exercise on the synthetic portfolio attains 63.92\% empirical coverage for nominal 90\% one-year intervals across 97 overlapping origins. An ETF example illustrates rolling attribution using adjusted prices but cannot validate hedge-fund attribution. These results demonstrate conditional model and attribution trade-offs, not causal identification of alpha or general evidence of estimator superiority.
 \end{abstract}
 
 \noindent\textbf{Keywords:} hedge funds; return smoothing; time-varying beta; Kalman filter; factor attribution; synthetic stress testing
@@ -49,12 +49,50 @@ The model also includes an intercept state, and subtracts the French risk-free r
 
 The simulation calibration sample is February 2006 through December 2013 (95 monthly observations). Historical factor means and covariances from this period calibrate the synthetic factor draws; they are not treated as universal expected returns or population parameters. The simulated evaluation period is January 2014 through December 2025 (144 months). A synthetic warm-up return series is generated using stylized beta paths and idiosyncratic noise for the calibration window; it is not historical fund performance.
 
+\subsection{Synthetic fund archetypes}
+\label{sec:archetypes}
+
+The notebook constructs four stylized strategy profiles to test exposure recovery and portfolio attribution. These are simulated return-generating processes, not actual funds, holdings, or estimates of industry-wide strategy exposures. The coefficients below are reference loadings before factor-specific rebasing: the simulator multiplies each loading by a reference factor standard deviation divided by that factor's pre-2014 sample standard deviation. The paths describe the evaluation period; the warm-up extrapolates them backward. The intercepts are imposed inputs, not evidence of manager skill.
+
+\begin{itemize}
+    \item \textbf{Multi\_Strategy\_Arb (Multi-Strategy / Relative-Value Arbitrage)}
+    \par The monthly intercept is 0.25\%. The reference \texttt{MKT} loading rises from 0.15 to 0.45, and \texttt{CORR} oscillates around 0.40 with amplitude 0.25. Fixed reference loadings are 0.10 for \texttt{SMB}, \(-0.15\) for \texttt{BOND}, \(-0.30\) for \texttt{CREDIT}, and 0.02, 0.01, and 0.02 for the bond, currency, and commodity \texttt{PTFS} factors. This archetype is used in the stress grid.
+    \item \textbf{CTA\_Trend\_Follower (Managed Futures / Systematic CTA)}
+    \par The monthly intercept is 0.20\%. Bond and currency \texttt{PTFS} loadings oscillate in opposite directions around 0.25 and 0.30, each with amplitude 0.15; the commodity loading rises from 0.15 to 0.40. \texttt{MKT} oscillates around zero with amplitude 0.05; \texttt{BOND} is \(-0.20\), \texttt{CORR} is \(-0.15\), and \texttt{SMB} and \texttt{CREDIT} are zero.
+    \item \textbf{Distressed\_Private\_Credit (Illiquid Credit / Event-Driven)}
+    \par The monthly intercept is 0.30\%. After 60 evaluation months, the reference \texttt{MKT} loading jumps from 0.20 to 0.55. The fixed \texttt{SMB}, \texttt{BOND}, \texttt{CREDIT}, and \texttt{CORR} loadings are 0.35, \(-0.25\), \(-0.65\), and 0.25, respectively; the three \texttt{PTFS} loadings are zero.
+    \item \textbf{Equity\_Long\_Short (Fundamental Equity L/S with Style Rotation)}
+    \par The monthly intercept declines from 0.35\% to 0.10\%, and the reference \texttt{SMB} loading rotates from 0.45 to \(-0.30\). Fixed loadings are 0.55 for \texttt{MKT}, \(-0.10\) for \texttt{BOND}, \(-0.15\) for \texttt{CREDIT}, and 0.10 for \texttt{CORR}; the \texttt{PTFS} loadings are zero.
+\end{itemize}
+
+Each process adds Gaussian idiosyncratic noise and applies an AR(1) smoothing filter to latent returns. Table~\ref{tab:archetypes} reports the assumed noise, smoothing, and portfolio weights. These choices illustrate different exposure and liquidity profiles; they are not calibrated estimates of typical funds. The \texttt{CORR} loading is on the index-change proxy described above, not a correlation-swap position.
+
+\begin{table}[htbp]
+\centering
+\caption{Synthetic strategy assumptions and portfolio weights.}
+\label{tab:archetypes}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Archetype & Monthly idiosyncratic volatility & Smoothing & Portfolio weight\\
+\midrule
+Multi\_Strategy\_Arb & 1.20\% & 0.35 & 10\%\\
+CTA\_Trend\_Follower & 2.20\% & 0.00 & 10\%\\
+Distressed\_Private\_Credit & 1.40\% & 0.60 & 10\%\\
+Equity\_Long\_Short & 1.50\% & 0.10 & 70\%\\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\parbox{0.9\textwidth}{\footnotesize Notes: Volatility and smoothing are simulator inputs; portfolio weights are fixed monthly targets. The synthetic portfolio excludes fees, transaction costs, and cash drag.}
+\end{table}
+
 \subsection{QAI proxy}
 
-The notebook aligns the QAI ETF price history with the public factor series, uses the first 72 aligned months for empirical model training, and evaluates the subsequent filtered estimates. The saved QAI residual diagnostics contain 136, 133, and 127 overlapping rolling windows for 3-, 6-, and 12-month horizons, respectively. The latest estimated smoothing coefficient in the saved run is 0.0000; this is a single endpoint, not a summary of the coefficient's entire history.
+The notebook aligns the QAI ETF price history with the public factor series, uses the first 72 aligned months for empirical model training, and evaluates the subsequent filtered estimates. In the saved QAI run, the aligned sample is April 2009 through September 2026 and the evaluation sample is April 2015 through September 2026. The saved residual diagnostics contain 136, 133, and 127 overlapping rolling windows for 3-, 6-, and 12-month horizons, respectively. The latest estimated smoothing coefficient in the saved run is 0.0000; this is a single endpoint, not a summary of the coefficient's entire history.
 
-\paragraph{Price-return caveat.}
-The notebook downloads QAI with \texttt{auto\_adjust=False} and computes percentage changes from the \texttt{Close} field. These are unadjusted close-to-close price returns, not dividend-adjusted total returns. Accordingly, the QAI results below are reported only as the saved notebook's price-return proxy diagnostics. A publication-grade ETF comparison should use a verified adjusted total-return series and rerun the analysis.
+\paragraph{Adjusted-return construction.}
+The notebook downloads QAI with \texttt{auto\_adjust=False} and computes monthly percentage changes from Yahoo Finance's \texttt{Adj Close} field, rather than \texttt{Close}. This adjusted-price series reflects distributions and splits according to the provider's methodology and is used as a total-return proxy. The saved QAI analysis was refreshed on December 3, 2026, using newly downloaded factor and price data; the synthetic results are earlier saved snapshots. Provider adjustments and data vintages can change, and an independent total-return comparison remains desirable.
 
 \section{Methods}
 
@@ -79,7 +117,7 @@ where \(Q\) is diagonal and allows each exposure to have a separate drift varian
 
 For each simulated replication, the variance parameters and state scales are estimated using the 95-month synthetic warm-up, then held fixed while a one-sided Kalman filter processes the evaluation sample. The unsmoothing coefficient continues to be updated from past returns during evaluation. For the empirical QAI illustration, the first 72 aligned months are used for estimation and later states are filtered forward with those fitted parameters. No Rauch--Tung--Striebel smoother is used: it would revise historical estimates using future observations. A filtered estimate for month \(t\) uses that month's return and factors and is therefore available only after they are observed.
 
-The comparison estimator is expanding-window OLS, fit through the month being estimated on the same transformed returns and factors. Both estimators are scored against known synthetic beta paths only after producing estimates. The notebook simulates four stylized fund types; the stress grid focuses specifically on the multi-strategy arbitrage archetype and varies its return smoothing, beta shifts, MKT--CREDIT correlation, and idiosyncratic noise.
+The comparison estimator is expanding-window OLS, fit through the month being estimated on the same transformed returns and factors. Both estimators are scored against known synthetic beta paths only after producing estimates. The notebook simulates four stylized fund types; the stress grid focuses specifically on Multi\_Strategy\_Arb and varies its return smoothing, beta shifts, MKT--CREDIT correlation, and idiosyncratic noise.
 
 \subsection{Monthly and linked return attribution}
 \label{sec:attribution-method}
@@ -101,7 +139,7 @@ To aggregate an additive monthly component \(c_{k,t}\) over a window, the notebo
 \end{equation}
 Contributions are expressed in percentage points after multiplying by 100. The notebook applies the same procedure to the full evaluation period and to overlapping 3-, 6-, and 12-month windows. Differences between estimated and reference contributions sum to zero because both sets reconcile to the same return, not because their individual allocations are accurate.
 
-For QAI, the same lagged-state decomposition is applied to transformed excess returns, with an unexplained balancing component; rolling linked figures therefore allocate compounded transformed excess returns, not dividend-adjusted total returns. The model intercept is an estimated regression component, not evidence of manager skill.
+For QAI, the same lagged-state decomposition is applied to transformed excess returns derived from adjusted prices, with an unexplained balancing component; rolling linked figures therefore allocate compounded transformed excess returns, not the ETF's untransformed total return. The model intercept is an estimated regression component, not evidence of manager skill.
 
 \subsection{Strategy dependence and volatility attribution}
 \label{sec:risk-method}
@@ -134,7 +172,7 @@ Taking the absolute value after averaging each factor's signed errors over time 
 
 \subsection{Rolling residuals and bootstrap exercise}
 
-For QAI, the 3-, 6-, and 12-month residual is the compounded observed close-to-close price return minus the compounded model-implied return, expressed in percentage points. The latter adds the risk-free rate to the factor-model fitted excess return, using prior-month filtered exposures and contemporaneous realized factors. The windows overlap, so their count is not an independent sample size; these are retrospective conditional diagnostics, not ex ante forecast errors.
+For QAI, the 3-, 6-, and 12-month residual is the compounded adjusted-price return minus the compounded model-implied return, expressed in percentage points. The latter adds the risk-free rate to the factor-model fitted excess return, using prior-month filtered exposures and contemporaneous realized factors. The windows overlap, so their count is not an independent sample size; these are retrospective conditional diagnostics, not ex ante forecast errors.
 
 Separately, a synthetic portfolio exercise uses a joint moving-block bootstrap on the four strategy returns, with fixed monthly weights of 70/10/10/10 and no fees or transaction costs. At each forecast origin it draws 5,000 paths from a 36-month trailing window with 3-month blocks, and evaluates 3-, 6-, and 12-month horizons. The 12-month coverage summary includes 97 monthly origins. The realized future return is used only to score its completed forecast. Adjacent annual outcomes overlap substantially, so the 97 origins are not independent.
 
@@ -243,23 +281,24 @@ Figure~\ref{fig:portfolio-drawdown} shows cumulative return and drawdown contrib
 \begin{figure}[p]
 \centering
 \includegraphics[width=\textwidth,height=0.76\textheight,keepaspectratio]{paper_figures/portfolio_return_drawdown.png}
-\caption{Synthetic portfolio cumulative excess-return and drawdown contributions by strategy. The black line is the portfolio total; strategy contributions are geometrically linked and sum to it. Drawdown contributions are measured from each current high-water mark. Source: saved notebook output.}
+\caption{Synthetic portfolio cumulative excess-return and drawdown contributions by strategy. The black line is the portfolio total; strategy contributions are geometrically linked and sum to it. Drawdown contributions are measured from each current high-water mark. Legend labels abbreviate the names in Section~\ref{sec:archetypes}. Source: saved notebook output.}
 \label{fig:portfolio-drawdown}
 \end{figure}
 
+\clearpage
 \subsection{Synthetic portfolio risk attribution}
 \label{sec:portfolio-risk}
 
-Figure~\ref{fig:dependence} shows the saved synthetic sample's annualized covariance and correlation matrices. Equity long/short and multi-strategy have correlation 0.866, whereas CTA and equity long/short have correlation \(-0.240\). These patterns characterize this simulated sample, whose strategies share factor paths; they should not be generalized to actual funds or future periods.
+Figure~\ref{fig:dependence} shows the saved synthetic sample's annualized covariance and correlation matrices. Equity\_Long\_Short and Multi\_Strategy\_Arb have correlation 0.866, whereas CTA\_Trend\_Follower and Equity\_Long\_Short have correlation \(-0.240\). These patterns characterize this simulated sample, whose strategies share factor paths; they should not be generalized to actual funds or future periods.
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{paper_figures/portfolio_dependence.png}
-\caption{Retrospective synthetic strategy dependence over the evaluation sample. Covariance is monthly sample covariance scaled by 12, in percentage-points squared per year; correlation is dimensionless. Source: saved notebook output.}
+\caption{Retrospective synthetic strategy dependence over the evaluation sample. Covariance is monthly sample covariance scaled by 12, in percentage-points squared per year; correlation is dimensionless. Figure labels abbreviate the archetype names in Section~\ref{sec:archetypes}. Source: saved notebook output.}
 \label{fig:dependence}
 \end{figure}
 
-Applying Section~\ref{sec:risk-method}'s Euler decomposition to the displayed, rounded covariance matrix gives the approximate volatility contributions in Table~\ref{tab:risk}. The equity long/short allocation accounts for about 83.80\% of scaled portfolio volatility; the CTA contribution is negative because its sample covariance with the rest of the portfolio is negative. The latter is a retrospective diversification effect in this particular synthetic sample, not a guarantee of future protection.
+Applying Section~\ref{sec:risk-method}'s Euler decomposition to the displayed, rounded covariance matrix gives the approximate volatility contributions in Table~\ref{tab:risk}. The Equity\_Long\_Short allocation accounts for about 83.80\% of scaled portfolio volatility; the CTA\_Trend\_Follower contribution is negative because its sample covariance with the rest of the portfolio is negative. The latter is a retrospective diversification effect in this particular synthetic sample, not a guarantee of future protection.
 
 \begin{table}[htbp]
 \centering
@@ -270,10 +309,10 @@ Applying Section~\ref{sec:risk-method}'s Euler decomposition to the displayed, r
 \toprule
 Strategy & Weight (\%) & Volatility contribution (pp) & Share (\%)\\
 \midrule
-Equity long/short & 70 & 7.759 & 83.80\\
-Multi-strategy arbitrage & 10 & 0.932 & 10.07\\
-CTA trend follower & 10 & -0.162 & -1.75\\
-Distressed private credit & 10 & 0.730 & 7.88\\
+Equity\_Long\_Short & 70 & 7.759 & 83.80\\
+Multi\_Strategy\_Arb & 10 & 0.932 & 10.07\\
+CTA\_Trend\_Follower & 10 & -0.162 & -1.75\\
+Distressed\_Private\_Credit & 10 & 0.730 & 7.88\\
 \midrule
 Portfolio & 100 & 9.259 & 100.00\\
 \bottomrule
@@ -285,12 +324,12 @@ Portfolio & 100 & 9.259 & 100.00\\
 
 \subsection{QAI rolling attribution illustration}
 
-Figure~\ref{fig:qai-attribution} displays QAI's 3-, 6-, and 12-month rolling linked allocations. The black line represents the compounded transformed excess return and the bars allocate it among the lagged intercept, factors, and unexplained component. The factor and intercept contributions vary with the chosen window and specification. Since the sample consists of unadjusted close-to-close prices, the plot is not a dividend-adjusted total-return attribution. The transformation, residual balancing, and overlapping windows also limit inference; QAI is not an actual hedge-fund series.
+Figure~\ref{fig:qai-attribution} displays QAI's 3-, 6-, and 12-month rolling linked allocations. The black line represents the compounded transformed excess return and the bars allocate it among the lagged intercept, factors, and unexplained component. The factor and intercept contributions vary with the chosen window and specification. Although the underlying QAI returns use adjusted prices, the transformation, residual balancing, and overlapping windows limit inference; QAI is not an actual hedge-fund series.
 
 \begin{figure}[p]
 \centering
 \includegraphics[width=\textwidth,height=0.76\textheight,keepaspectratio]{paper_figures/qai_rolling_attribution.png}
-\caption{QAI proxy: rolling 3-, 6-, and 12-month linked attribution of transformed excess returns. The bars include an unexplained balancing component and sum to the black total line. Source: saved notebook output, cropped to the rolling panels. The underlying close prices are not dividend-adjusted; windows overlap.}
+\caption{QAI proxy: rolling 3-, 6-, and 12-month linked attribution of transformed excess returns. The bars include an unexplained balancing component and sum to the black total line. Source: saved adjusted-price notebook output, cropped to the rolling panels; windows overlap.}
 \label{fig:qai-attribution}
 \end{figure}
 
@@ -298,29 +337,29 @@ Figure~\ref{fig:qai-attribution} displays QAI's 3-, 6-, and 12-month rolling lin
 
 \begin{table}[htbp]
 \centering
-\caption{Saved QAI rolling price-return residual diagnostics, in percentage points.}
+\caption{Saved QAI rolling adjusted-return residual diagnostics, in percentage points.}
 \label{tab:qai}
 \small
 \begin{tabular}{lrrrrr}
 \toprule
 Horizon & Mean & Median & Std. dev. & MAE & RMSE\\
 \midrule
-3 months & 0.028 & 0.006 & 1.349 & 0.990 & 1.345\\
-6 months & 0.044 & -0.047 & 1.805 & 1.428 & 1.798\\
-12 months & -0.018 & -0.196 & 2.361 & 1.930 & 2.352\\
+3 months & 0.074 & -0.096 & 1.154 & 0.893 & 1.152\\
+6 months & 0.157 & 0.129 & 1.659 & 1.283 & 1.660\\
+12 months & 0.250 & -0.224 & 2.242 & 1.760 & 2.247\\
 \bottomrule
 \end{tabular}
 
 \smallskip
-\parbox{0.9\textwidth}{\footnotesize Notes: Residuals are observed compounded price returns minus model-implied returns. Numbers of overlapping windows are 136, 133, and 127 for 3, 6, and 12 months, respectively.}
+\parbox{0.9\textwidth}{\footnotesize Notes: Residuals are compounded adjusted-price returns minus model-implied returns. Numbers of overlapping windows are 136, 133, and 127 for 3, 6, and 12 months, respectively.}
 \end{table}
 
-Residual dispersion and absolute error rise with the rolling horizon in the saved example. This pattern is consistent with longer cumulative returns having greater scale, but it does not establish that the model becomes less accurate as a forecast horizon grows: the windows overlap, the series is a price-return proxy, and the fitted attribution is retrospective. Figure~\ref{fig:qai} provides residual-versus-fitted and normal Q--Q displays; deviations at the tails are descriptive, not independent normality tests. The results should be rerun using dividend-adjusted returns and an explicitly separated forecast design before empirical claims are made.
+Residual dispersion and absolute error rise with the rolling horizon in the saved example. This pattern is consistent with longer cumulative returns having greater scale, but it does not establish that the model becomes less accurate as a forecast horizon grows: the windows overlap and the fitted attribution is retrospective. Figure~\ref{fig:qai} provides residual-versus-fitted and normal Q--Q displays; deviations at the tails are descriptive, not independent normality tests. An explicitly separated forecast design is needed before making forecasting claims.
 
 \begin{figure}[p]
 \centering
 \includegraphics[width=\textwidth,height=0.76\textheight,keepaspectratio]{paper_figures/qai_residual_diagnostics.png}
-\caption{QAI rolling price-return residual diagnostics for 3-, 6-, and 12-month windows. Left: residuals versus model-implied returns. Right: normal Q--Q plots. Source: saved notebook output; windows overlap and the underlying close prices are not dividend-adjusted.}
+\caption{QAI rolling adjusted-return residual diagnostics for 3-, 6-, and 12-month windows. Left: residuals versus model-implied returns. Right: normal Q--Q plots. Source: saved notebook output; windows overlap.}
 \label{fig:qai}
 \end{figure}
 
@@ -341,7 +380,7 @@ The experiment demonstrates why evaluation should separate overall recovery erro
 
 The attribution example adds a separate caution: exact reconciliation does not verify how accurately returns have been allocated across factors. The estimated and synthetic-reference columns must agree in total because each contains a balancing residual, yet their individual components can differ materially. The volatility decomposition also depends on the selected weights and evaluation-period covariance; it is not a forecast of portfolio risk.
 
-The QAI exercise is useful as a pipeline illustration but does not validate the method on hedge funds. The series is liquid and publicly traded, its saved return construction omits distributions, and the reported final AR(1) smoothing coefficient is zero; the saved summary does not establish that earlier coefficients were also zero. The factors are downloaded in their latest available vintage rather than from point-in-time archives. Thus historical provider revisions, release delays, and the actual information set available to an investor are not modeled.
+The QAI exercise is useful as a pipeline illustration but does not validate the method on hedge funds. The series is liquid and publicly traded, and the reported final AR(1) smoothing coefficient is zero; the saved summary does not establish that earlier coefficients were also zero. The adjusted prices depend on the provider's methodology, and the factors are downloaded in their latest available vintage rather than from point-in-time archives. Thus historical provider revisions, release delays, and the actual information set available to an investor are not modeled.
 
 Factor exposures in a returns-based regression are conditional associations. They do not identify causal sources of return, prove alpha, or substitute for holdings-level attribution. The factor set also includes yield changes and an implied-correlation index change, not solely investable factor returns. In particular, \texttt{CORR} is not the correlation-swap factor studied by Buraschi, Kosowski, and Trojani \citep{BuraschiKosowskiTrojani2014}. Factor collinearity and the short 95-month calibration window may make exposure estimates sensitive to specification and sampling error.
 
@@ -350,7 +389,7 @@ Factor exposures in a returns-based regression are conditional associations. The
 Several steps are necessary before submission as an empirical research paper:
 \begin{enumerate}
     \item Validate the method on fund-level data with appropriate licensing, survivorship and backfill controls, and ensure the estimator does not use returns before their actual publication dates.
-    \item Replace the QAI close-price series with adjusted total returns, document the data vintage and retrieval date, and rerun all residual and rolling-horizon analyses.
+    \item Independently verify the QAI adjusted-return series and document the providers' adjustment methodology and historical data vintages.
     \item Expand the simulation design, including alternative beta processes, non-Gaussian and regime-dependent innovations, factor measurement error, and repeated calibration samples. Report sensitivity to state-variance estimation and to the chosen unsmoothing cap/window.
     \item Add transparent benchmark estimators and tuning rules, including fixed-coefficient OLS, rolling-window OLS, and alternatives whose hyperparameters are selected without evaluation-period information.
     \item Use non-overlapping forecast origins or dependence-robust inference for horizon-level coverage, and evaluate bootstrap calibration across independent simulated data-generating processes as well as an external holdout.
@@ -362,7 +401,7 @@ Several steps are necessary before submission as an empirical research paper:
 This project supplies a past-only implementation and synthetic test harness for time-varying factor attribution under return smoothing. The synthetic portfolio illustrates how linked factor contributions and strategy-level risk can be analyzed, but also how exact reconciliation can hide differences from a synthetic reference. The saved results show a within-path bias--error trade-off rather than a universal estimator winner, and weak interval coverage in one synthetic bootstrap exercise. Extending these findings to actual hedge funds requires point-in-time fund-level validation and a broader set of model and stress specifications.
 
 \section*{Data and code availability}
-The accompanying notebook, source documentation, and manuscript figures are available in the \href{https://github.com/KennethY319/Dynamic-Hedge-Fund-Attribution-under-Illiquidity-and-Regime-Shifts-Eight-Factor-Kalman-Model}{project repository}. The tables and figures in this draft refer to the saved notebook outputs, not a new independent rerun. Public factor data and QAI prices are downloaded from the providers described in the accompanying README; subsequent provider revisions may change the results. Most figures reproduce saved notebook images; the QAI rolling figure is cropped to exclude price-return panels, and the stress-summary figure is redrawn from saved numerical output. The volatility decomposition in Table~\ref{tab:risk} is calculated separately from the displayed rounded covariance matrix. These are static snapshots and should be refreshed if the underlying analysis changes.
+The accompanying notebook, source documentation, and manuscript figures are available in the \href{https://github.com/KennethY319/Dynamic-Hedge-Fund-Attribution-under-Illiquidity-and-Regime-Shifts-Eight-Factor-Kalman-Model}{project repository}. The tables and figures in this draft refer to saved notebook outputs; the QAI outputs were refreshed separately from the synthetic outputs. Public factor data and QAI prices are downloaded from the providers described in the accompanying README; subsequent provider revisions may change the results. Most figures reproduce saved notebook images; the QAI rolling figure is cropped to the attribution panels, and the stress-summary figure is redrawn from saved numerical output. The volatility decomposition in Table~\ref{tab:risk} is calculated separately from the displayed rounded covariance matrix. These are static snapshots and should be refreshed if the underlying analysis changes.
 
 \clearpage
 \appendix

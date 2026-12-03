@@ -1,0 +1,213 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{natbib}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\title{Past-Only Factor Attribution under Return Smoothing:\\
+Synthetic Stress Tests of Time-Varying Exposures}
+\author{Author Name}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This paper evaluates a causal workflow for estimating time-varying factor exposures when reported returns may be smoothed. The workflow applies a past-only AR(1) return transformation and estimates an intercept and eight factor loadings with a random-walk state-space model. It is evaluated first in a synthetic experiment with known exposures, ten stress scenarios, and 30 paired replications per scenario, and then illustrated with a public ETF proxy. The synthetic results do not show universal superiority of the filtered state-space estimator over expanding-window ordinary least squares (OLS). At baseline, OLS has lower normalized root-mean-squared error (NRMSE), while the filtered estimator has lower normalized factor-wise bias. Under a large beta shift, the filtered estimator has lower NRMSE and bias; under the combined severe scenario, OLS has lower NRMSE and the bias difference is inconclusive. The ETF example reports increasing residual dispersion at longer rolling horizons, but uses unadjusted closing prices and overlapping windows, so it is descriptive rather than a total-return or forecast evaluation. A separate moving-block-bootstrap exercise on a synthetic portfolio attains only 63.92\% empirical coverage for nominal 90\% one-year intervals across 97 overlapping forecast origins. The evidence supports a transparent simulation and diagnostic workflow, not a claim of causal alpha, real hedge-fund performance, or a publication-ready empirical finding.
+\end{abstract}
+
+\noindent\textbf{Keywords:} hedge funds; return smoothing; time-varying beta; Kalman filter; factor attribution; synthetic stress testing
+
+\section{Introduction}
+
+Returns-based factor attribution is widely used when holdings-level data are unavailable. Its interpretation becomes more difficult when the return series is illiquid, stale-priced, or otherwise serially dependent. Return smoothing can distort volatility, correlations, and estimated factor exposures; linear unsmoothing models offer one way to examine this problem \citep{Geltner1993,GetmanskyLoMakarov2004}. Hedge-fund style research also motivates factor sets that include trend-following and other nonlinear strategy risks \citep{FungHsieh2001,FungHsieh2004}.
+
+This study asks a deliberately narrow question: under controlled synthetic conditions, how do a causal, one-sided state-space estimator and expanding-window OLS compare in recovering time-varying factor exposures when return smoothing, beta shifts, factor correlation, and idiosyncratic noise vary? The key advantage of the synthetic design is that the true exposures are known. Its key limitation is equally important: results depend on the chosen data-generating process and cannot establish how either estimator performs on actual hedge funds.
+
+The notebook implements a custom eight-factor specification. It draws on Fung--Hsieh-style market and primitive trend-following factors, adds interest-rate and credit-spread changes, and includes a public implied-correlation proxy. It is not a replication of the correlation-swap factor used in the Buraschi--Kosowski--Trojani literature \citep{BuraschiKosowskiTrojani2014}. The empirical illustration uses the QAI exchange-traded fund (ETF), a liquid public proxy rather than a hedge fund.
+
+The principal findings are a conditional bias--error trade-off and weak bootstrap calibration in a separate synthetic portfolio exercise. OLS has lower average NRMSE in several scenarios, while the filtered estimator has lower mean absolute normalized factor-wise bias in the baseline, illiquidity, beta-shift, and noise scenarios. These rankings reverse or become inconclusive in some cases. The results therefore motivate model comparison by objective and scenario, rather than a blanket recommendation of one estimator.
+
+\section{Data and factor construction}
+
+\subsection{Historical factor inputs}
+
+Monthly factor observations are assembled from the Kenneth French Data Library, David Hsieh's hedge-fund risk-factor data, Federal Reserve Economic Data (FRED), and CBOE COR3M history. The eight regressors are:
+\begin{enumerate}
+    \item \texttt{MKT}: the French market excess-return factor;
+    \item \texttt{SMB}: the French size factor;
+    \item \texttt{BOND}: monthly changes in the FRED 10-year Treasury yield;
+    \item \texttt{CREDIT}: monthly changes in the Baa-minus-10-year Treasury spread;
+    \item \texttt{PTFSBD}, \texttt{PTFSFX}, and \texttt{PTFSCOM}: bond, currency, and commodity primitive trend-following straddle factors; and
+    \item \texttt{CORR}: the negative monthly change in CBOE COR3M, scaled by 1/100.
+\end{enumerate}
+The model also includes an intercept state, and subtracts the French risk-free rate when constructing excess returns. The interest-rate, credit-spread, and implied-correlation series are changes or proxies rather than traded strategy returns. The resulting specification is a project-specific set of regressors, not a canonical hedge-fund benchmark.
+
+The simulation calibration sample is February 2006 through December 2013 (95 monthly observations). Historical factor means and covariances from this period calibrate the synthetic factor draws; they are not treated as universal expected returns or population parameters. The simulated evaluation period is January 2014 through December 2025 (144 months). A synthetic warm-up return series is generated using stylized beta paths and idiosyncratic noise for the calibration window; it is not historical fund performance.
+
+\subsection{QAI proxy}
+
+The notebook aligns the QAI ETF price history with the public factor series, uses the first 72 aligned months for empirical model training, and evaluates the subsequent filtered estimates. The saved QAI residual diagnostics contain 136, 133, and 127 overlapping rolling windows for 3-, 6-, and 12-month horizons, respectively. The saved run reports an estimated smoothing coefficient of 0.0000.
+
+\paragraph{Price-return caveat.}
+The notebook downloads QAI with \texttt{auto\_adjust=False} and computes percentage changes from the \texttt{Close} field. These are unadjusted close-to-close price returns, not dividend-adjusted total returns. Accordingly, the QAI results below are reported only as the saved notebook's price-return proxy diagnostics. A publication-grade ETF comparison should use a verified adjusted total-return series and rerun the analysis.
+
+\section{Methods}
+
+\subsection{Past-only return transformation}
+
+For observed return \(r_t\), the notebook estimates a smoothing coefficient from only prior returns. It uses at most the preceding 60 monthly observations, requires at least 24 observations, uses a positive lag-one sample autocorrelation when available, and caps the coefficient at 0.85. The transformed return is
+\begin{equation}
+    r_t^{*} = \frac{r_t-\rho_t r_{t-1}}{1-\rho_t}.
+\end{equation}
+This is a causal, Geltner-style AR(1) inversion: no future return is used to calculate \(\rho_t\) \citep{Geltner1993}. It is a modeling assumption, not a general correction for every return series. The QAI run's reported coefficient of 0.0000 means that the example does not demonstrate a material unsmoothing effect.
+
+\subsection{Time-varying state-space model}
+
+Let \(f_t\) denote the factor vector and let \(\theta_t=(\alpha_t,\beta_t')'\) contain the intercept and factor loadings. The observation and state equations are
+\begin{align}
+    r_t^{*} &= \alpha_t + \beta_t'f_t + \varepsilon_t,
+    &\varepsilon_t &\sim \mathcal{N}(0,\sigma_\varepsilon^2),\\
+    \theta_t &= \theta_{t-1}+w_t,
+    &w_t &\sim \mathcal{N}(0,Q),
+\end{align}
+where \(Q\) is diagonal and allows each exposure to have a separate drift variance. State scales are computed from the training factors; the intercept scale is fixed at one. Exact diffuse initialization is used.
+
+For each simulated replication, the variance parameters and state scales are estimated using the 95-month synthetic warm-up, then held fixed while a one-sided Kalman filter processes the evaluation sample. For the empirical QAI illustration, the first 72 aligned months are used for estimation and later states are filtered forward with those fitted parameters. No Rauch--Tung--Striebel smoother is used: it would revise historical estimates using future observations.
+
+The comparison estimator is expanding-window OLS. Both estimators are scored against known synthetic beta paths only after producing estimates. The simulation includes four stylized fund types, while the stress grid focuses on the selected archetype and varies its return smoothing, beta shifts, MKT--CREDIT correlation, and idiosyncratic noise.
+
+\subsection{Stress-test design and metrics}
+
+Ten scenarios are run with 30 paired random seeds per scenario, yielding 300 state-space fits. The grid includes baseline conditions; smoothing coefficients of 0.60 and 0.75; beta shifts of \(\pm0.20\) and \(\pm0.50\); MKT--CREDIT correlations of 0.75 and 0.90; idiosyncratic-noise multipliers of 1.5 and 2.5; and a combined severe case with smoothing 0.75, beta shifts of \(\pm0.50\), correlation 0.90, and noise multiplied by 2.5.
+
+For seed \(s\), factor \(j\), and estimator \(m\), let \(e_{m,j,t,s}=\widehat{\beta}_{m,j,t,s}-\beta_{j,t,s}\). Define the pre-evaluation beta scale \(a_{j,s}\) as the root-mean-square of the true beta for factor \(j\) in the warm-up. The reported aggregate NRMSE is
+\begin{equation}
+    \operatorname{NRMSE}_{m,s}
+    = \sqrt{\operatorname{mean}_{j,t}\left(e_{m,j,t,s}/a_{j,s}\right)^2}.
+\end{equation}
+The factor-wise normalized bias magnitude is
+\begin{equation}
+    B_{m,s}
+    = \frac{1}{8}\sum_{j=1}^{8}
+      \left|\frac{\operatorname{mean}_{t}(e_{m,j,t,s})}{a_{j,s}}\right|.
+\end{equation}
+Taking the absolute value after averaging each factor's signed errors over time prevents cancellation across factors, but it does not measure every form of bias or error. Scenario estimates and 95\% \(t\)-intervals are computed across the 30 replications. The paired bias difference is \(B_{\mathrm{OLS},s}-B_{\mathrm{KF},s}\); positive values indicate greater bias magnitude for OLS.
+
+\subsection{Rolling residuals and bootstrap exercise}
+
+For QAI, residual diagnostics compare rolling 3-, 6-, and 12-month excess-return outcomes with the model's factor attribution. The windows overlap, so their count is not an independent sample size; these metrics are retrospective diagnostics, not forecast errors.
+
+Separately, a synthetic portfolio exercise uses a moving-block bootstrap on trailing portfolio returns. At each forecast origin it draws 5,000 paths from a 36-month trailing window with 3-month blocks, and evaluates 3-, 6-, and 12-month horizons. The 12-month coverage summary includes 97 monthly origins. The realized future return is used only to score its completed forecast. Adjacent annual outcomes overlap substantially, so the 97 origins are not independent.
+
+\section{Results}
+
+\subsection{Exposure recovery in synthetic stress scenarios}
+
+Table~\ref{tab:nrmse} reports the saved mean NRMSE and replication-based confidence intervals. OLS has lower mean NRMSE in nine of the ten scenarios. The \(\pm0.50\) beta-shift case is the only scenario in which the filtered estimator's mean NRMSE is lower. The combined severe case has substantially lower NRMSE for OLS in this saved run.
+
+\begin{table}[htbp]
+\centering
+\caption{Mean beta NRMSE by stress scenario (95\% \(t\)-intervals across 30 replications).}
+\label{tab:nrmse}
+\small
+\begin{tabular}{lcc}
+\toprule
+Scenario & Filtered Kalman & Expanding OLS\\
+\midrule
+Baseline & 2.391 [2.033, 2.750] & 2.080 [1.845, 2.316]\\
+Illiquidity, \(\rho=0.60\) & 2.266 [1.908, 2.624] & 2.040 [1.836, 2.243]\\
+Illiquidity, \(\rho=0.75\) & 2.388 [1.906, 2.870] & 2.005 [1.834, 2.175]\\
+Beta shift, \(\pm0.20\) & 2.746 [2.321, 3.170] & 2.631 [2.407, 2.855]\\
+Beta shift, \(\pm0.50\) & 3.402 [2.832, 3.972] & 3.609 [3.391, 3.826]\\
+MKT--CREDIT correlation, 0.75 & 2.193 [1.871, 2.514] & 1.890 [1.652, 2.129]\\
+MKT--CREDIT correlation, 0.90 & 2.078 [1.761, 2.395] & 1.860 [1.618, 2.102]\\
+Idiosyncratic noise \(\times1.5\) & 3.304 [2.862, 3.747] & 2.711 [2.356, 3.066]\\
+Idiosyncratic noise \(\times2.5\) & 5.152 [4.403, 5.902] & 4.107 [3.508, 4.705]\\
+Combined severe & 6.584 [4.976, 8.191] & 4.524 [4.068, 4.980]\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:bias} shows a different ranking for the bias metric. Filtered Kalman has lower mean absolute normalized factor-wise bias in nine of ten scenarios. Its paired advantage is clearest in baseline, illiquidity, and beta-shift conditions: the 95\% intervals for the paired OLS-minus-Kalman difference exclude zero in those cases. The intervals include zero for both correlation stresses, both noise stresses, and the combined severe case. In the combined severe scenario, OLS's point estimate of bias is lower, but the paired interval \([-0.519,0.033]\) does not exclude zero.
+
+\begin{table}[htbp]
+\centering
+\caption{Mean absolute normalized factor bias and paired estimator difference.}
+\label{tab:bias}
+\small
+\begin{tabular}{lccc}
+\toprule
+Scenario & Filtered Kalman & Expanding OLS & OLS minus Kalman [95\% CI]\\
+\midrule
+Baseline & 1.089 [0.932, 1.246] & 1.284 [1.118, 1.449] & +0.195 [+0.043, +0.346]\\
+Illiquidity, \(\rho=0.60\) & 1.066 [0.927, 1.206] & 1.265 [1.124, 1.405] & +0.198 [+0.081, +0.315]\\
+Illiquidity, \(\rho=0.75\) & 1.118 [0.987, 1.248] & 1.272 [1.152, 1.391] & +0.154 [+0.042, +0.266]\\
+Beta shift, \(\pm0.20\) & 1.299 [1.099, 1.500] & 1.623 [1.443, 1.803] & +0.324 [+0.105, +0.543]\\
+Beta shift, \(\pm0.50\) & 1.642 [1.355, 1.930] & 2.152 [1.948, 2.356] & +0.510 [+0.175, +0.846]\\
+MKT--CREDIT correlation, 0.75 & 1.060 [0.923, 1.197] & 1.141 [0.990, 1.292] & +0.081 [-0.059, +0.221]\\
+MKT--CREDIT correlation, 0.90 & 1.033 [0.896, 1.169] & 1.109 [0.955, 1.264] & +0.076 [-0.065, +0.218]\\
+Idiosyncratic noise \(\times1.5\) & 1.541 [1.341, 1.741] & 1.672 [1.441, 1.902] & +0.130 [-0.065, +0.325]\\
+Idiosyncratic noise \(\times2.5\) & 2.326 [2.014, 2.639] & 2.458 [2.098, 2.818] & +0.131 [-0.077, +0.340]\\
+Combined severe & 3.046 [2.647, 3.445] & 2.804 [2.471, 3.136] & -0.243 [-0.519, +0.033]\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The paired results support a limited conclusion: lower NRMSE does not imply lower systematic factor bias, and neither estimator dominates every scenario and metric. Detection delay also depends on the factor and stress. Under a \(\pm0.50\) shift, the recorded mean detection delay is 36.75 months for MKT and 5.40 months for CREDIT; in the combined severe case, the corresponding delays are 47.68 and 15.89 months. Detection is defined as crossing half the imposed shift for three consecutive months. These delays caution against interpreting filtered exposures as immediate regime-change alarms.
+
+\subsection{QAI rolling residual diagnostics}
+
+\begin{table}[htbp]
+\centering
+\caption{Saved QAI rolling residual diagnostics, in percentage points.}
+\label{tab:qai}
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+Horizon & Mean & Median & Std. dev. & MAE & RMSE\\
+\midrule
+3 months & 0.028 & 0.006 & 1.349 & 0.990 & 1.345\\
+6 months & 0.044 & -0.047 & 1.805 & 1.428 & 1.798\\
+12 months & -0.018 & -0.196 & 2.361 & 1.930 & 2.352\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Residual dispersion and absolute error rise with the rolling horizon in the saved example. This pattern is consistent with longer cumulative returns having greater scale, but it does not establish that the model becomes less accurate as a forecast horizon grows: the windows overlap, the series is a price-return proxy, and the fitted attribution is retrospective. The results should be rerun using dividend-adjusted returns and an explicitly separated forecast design before empirical claims are made.
+
+\subsection{Synthetic bootstrap calibration}
+
+Across 97 overlapping 12-month origins, realized portfolio returns fell inside nominal 90\% bootstrap intervals 63.92\% of the time and fell below the simulated fifth percentile 22.68\% of the time. The mean simulated probability of loss was 25.16\%, compared with realized losses at 37.11\% of origins. The mean realized 12-month return was 8.06\%, while the mean simulated median was 9.53\%. These descriptive results indicate poor calibration for this particular synthetic portfolio and bootstrap configuration. They are not an estimate of real-world hedge-fund forecast performance, and overlapping origins preclude treating these percentages as independent-trial estimates.
+
+\section{Discussion}
+
+The experiment demonstrates why evaluation should separate accuracy from bias. Expanding OLS is competitive and often lower in aggregate NRMSE, while the state-space estimator can reduce factor-wise mean bias and performs better on NRMSE in the large beta-shift scenario. But bias advantages are not universal, and the combined severe scenario reverses the point-estimate bias ranking. Since the outcomes are generated from one stylized simulation design, these are conditional recovery results, not evidence that a Kalman filter is generally superior for fund attribution.
+
+The QAI exercise is useful as a pipeline illustration but does not validate the method on hedge funds. The series is liquid and publicly traded, its saved return construction omits distributions, and the run reports no material AR(1) smoothing correction. The factors are downloaded in their latest available vintage rather than from point-in-time archives. Thus historical provider revisions, release delays, and the actual information set available to an investor are not modeled.
+
+Factor exposures in a returns-based regression are conditional associations. They do not identify causal sources of return, prove alpha, or substitute for holdings-level attribution. The factor set also includes yield changes and an implied-correlation index change, not solely investable factor returns. In particular, \texttt{CORR} is not the correlation-swap factor studied by Buraschi, Kosowski, and Trojani \citep{BuraschiKosowskiTrojani2014}. Factor collinearity and the short 95-month calibration window may make exposure estimates sensitive to specification and sampling error.
+
+\section{Limitations and further research}
+
+Several steps are necessary before submission as an empirical research paper:
+\begin{enumerate}
+    \item Validate the method on fund-level data with appropriate licensing, survivorship and backfill controls, and return histories that are not available to the estimator before their actual publication dates.
+    \item Replace the QAI close-price series with adjusted total returns, document the data vintage and retrieval date, and rerun all residual and rolling-horizon analyses.
+    \item Expand the simulation design, including alternative beta processes, non-Gaussian and regime-dependent innovations, factor measurement error, and repeated calibration samples. Report sensitivity to state-variance estimation and to the chosen unsmoothing cap/window.
+    \item Add transparent benchmark estimators and tuning rules, including fixed-coefficient OLS, rolling-window OLS, and alternatives whose hyperparameters are selected without evaluation-period information.
+    \item Use non-overlapping forecast origins or dependence-robust inference for horizon-level coverage, and evaluate bootstrap calibration across independent simulated data-generating processes as well as an external holdout.
+    \item Report reproducible data vintages, full code and configuration, convergence diagnostics, and prespecified evaluation metrics. Adjust inferential claims for the multiple scenarios and metrics examined.
+\end{enumerate}
+
+\section{Conclusion}
+
+This project supplies a causal implementation and a useful synthetic test harness for time-varying factor attribution under return smoothing. Its saved results show a bias--error trade-off rather than a universal estimator winner, expose weak interval coverage in one synthetic bootstrap exercise, and provide exploratory residual diagnostics for a public ETF price-return proxy. Those findings are informative for method development, but the present evidence is not a major empirical discovery and does not establish real hedge-fund performance. A publishable contribution would require stronger methodological novelty or substantially more rigorous, point-in-time, fund-level validation.
+
+\bibliographystyle{apalike}
+\bibliography{research_paper}
+
+\end{document}

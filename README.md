@@ -1,4 +1,4 @@
-# Multi-Factor Hedge Fund Performance Attribution
+# Dynamic Hedge Fund Style and Risk Attribution under Illiquidity and Regime Shifts: An Eight-Factor Kalman Model
 
 A research notebook for returns-based style analysis, time-varying factor attribution, illiquidity smoothing, and portfolio risk analysis. The primary deliverable is [`hedgefund_risk_decomp.ipynb`](./hedgefund_risk_decomp.ipynb).
 
@@ -77,6 +77,12 @@ In VS Code, open `hedgefund_risk_decomp.ipynb`, select `.venv311` as the kernel,
 ## Dependencies
 
 `requirements.txt` lists the local Python packages, including the notebook kernel, public-data download/parsing dependencies, and `yfinance` for the optional QAI example. The custom-fund workflow uses a local CSV path and requires no Colab-specific package.
+
+## Research manuscript
+
+The research draft is in [`research_paper.tex`](./research_paper.tex), with references in [`research_paper.bib`](./research_paper.bib) and figures in [`paper_figures`](./paper_figures). Build the PDF with a LaTeX distribution using the `pdflatex → bibtex → pdflatex → pdflatex` recipe; keep the source, bibliography, and figure directory together.
+
+The figures and tables are snapshots of saved notebook outputs, not live links to the notebook; update them if the notebook results change. The QAI illustration uses unadjusted closing prices, not dividend-adjusted total returns. The manuscript is a research draft, and the synthetic results do not validate performance on actual hedge funds.
 
 ## References and data
 

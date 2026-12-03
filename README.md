@@ -82,7 +82,7 @@ In VS Code, open `hedgefund_risk_decomp.ipynb`, select `.venv311` as the kernel,
 
 The research draft is in [`research_paper.tex`](./research_paper.tex), with references in [`research_paper.bib`](./research_paper.bib) and figures in [`paper_figures`](./paper_figures). Build the PDF with a LaTeX distribution using the `pdflatex → bibtex → pdflatex → pdflatex` recipe; keep the source, bibliography, and figure directory together.
 
-The figures and tables are snapshots of saved notebook outputs, not live links to the notebook; update them if the notebook results change. The QAI illustration uses unadjusted closing prices, not dividend-adjusted total returns. The manuscript is a research draft, and the synthetic results do not validate performance on actual hedge funds.
+The figures and tables are snapshots of saved notebook outputs, not live links to the notebook; update them if the notebook results change. The manuscript's strategy-volatility contributions are calculated separately from the rounded covariance matrix in the notebook's saved output. The QAI illustration uses unadjusted closing prices, not dividend-adjusted total returns. The manuscript is a research draft, and the synthetic results do not validate performance on actual hedge funds.
 
 ## References and data
 

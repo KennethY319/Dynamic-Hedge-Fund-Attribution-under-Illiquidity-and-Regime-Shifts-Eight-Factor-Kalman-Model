@@ -8,8 +8,8 @@
 \usepackage{hyperref}
 \usepackage{microtype}
 
-\title{Estimating Time-Varying Hedge Fund Exposures under Return Smoothing:\\
-Evidence from Synthetic Stress Tests}
+\title{Dynamic Hedge Fund Style and Risk Attribution under Return Smoothing:\\
+An Eight-Factor Kalman Model}
 \author{Kin Ho, Yeung}
 \date{}
 
@@ -17,7 +17,7 @@ Evidence from Synthetic Stress Tests}
 \maketitle
 
 \begin{abstract}
-This paper examines a past-only workflow for estimating time-varying factor exposures when reported returns may be smoothed. An AR(1) transformation precedes a random-walk state-space model with an intercept and eight factor loadings. In a synthetic experiment with known exposures, ten stress scenarios, and 30 paired replications per scenario, the filtered state-space estimator does not universally outperform expanding-window ordinary least squares (OLS). At baseline, OLS has lower normalized root-mean-squared error (NRMSE), while the filtered estimator has lower within-path normalized factor-bias magnitude. Under a large beta shift the filtered estimator has lower mean NRMSE and bias magnitude; under a combined severe scenario OLS has lower mean NRMSE and the paired bias interval includes zero. A separate moving-block-bootstrap exercise on a synthetic portfolio attains 63.92\% empirical coverage for nominal 90\% one-year intervals across 97 overlapping origins. An ETF example illustrates rolling residual diagnostics but uses unadjusted closing prices and cannot validate hedge-fund attribution. The findings demonstrate a conditional error--bias trade-off rather than a general estimator ranking or causal identification of alpha.
+This paper examines a past-only workflow for estimating time-varying factor exposures and attributing returns when reported returns may be smoothed. An AR(1) transformation precedes a random-walk state-space model with an intercept and eight factor loadings. A synthetic portfolio illustrates linked return attribution and retrospective volatility contributions. Although estimated and synthetic-reference contributions both reconcile to a compounded excess return of 133.517\%, their component allocations differ substantially. In ten synthetic stress scenarios with 30 paired replications each, the filtered state-space estimator does not universally outperform expanding-window ordinary least squares (OLS): at baseline, OLS has lower normalized root-mean-squared error (NRMSE), while the filtered estimator has lower within-path normalized factor-bias magnitude. A moving-block-bootstrap exercise on the synthetic portfolio attains 63.92\% empirical coverage for nominal 90\% one-year intervals across 97 overlapping origins. An ETF example illustrates rolling attribution but uses unadjusted closing prices and cannot validate hedge-fund attribution. These results demonstrate conditional model and attribution trade-offs, not causal identification of alpha or general evidence of estimator superiority.
 \end{abstract}
 
 \noindent\textbf{Keywords:} hedge funds; return smoothing; time-varying beta; Kalman filter; factor attribution; synthetic stress testing
@@ -26,11 +26,11 @@ This paper examines a past-only workflow for estimating time-varying factor expo
 
 Returns-based factor attribution is widely used when holdings-level data are unavailable. Its interpretation becomes more difficult when the return series is illiquid, stale-priced, or otherwise serially dependent. Return smoothing can distort volatility, correlations, and estimated factor exposures; linear unsmoothing models offer one way to examine this problem \citep{Geltner1993,GetmanskyLoMakarov2004}. Hedge-fund style research also motivates factor sets that include trend-following and other nonlinear strategy risks \citep{FungHsieh2001,FungHsieh2004}.
 
-This study asks a deliberately narrow question: under controlled synthetic conditions, how do a causal, one-sided state-space estimator and expanding-window OLS compare in recovering time-varying factor exposures when return smoothing, beta shifts, factor correlation, and idiosyncratic noise vary? The key advantage of the synthetic design is that the true exposures are known. Its key limitation is equally important: results depend on the chosen data-generating process and cannot establish how either estimator performs on actual hedge funds.
+This study asks two related questions. First, under controlled synthetic conditions, how do a past-only state-space estimator and expanding-window OLS compare in recovering time-varying factor exposures under smoothing, beta shifts, factor correlation, and idiosyncratic noise? Second, how do estimated exposures translate into linked portfolio return and risk attribution? Known synthetic exposures permit a reference comparison, but results depend on the chosen data-generating process and cannot establish how either estimator performs on actual hedge funds.
 
 The notebook implements a custom eight-factor specification. It draws on Fung--Hsieh-style market and primitive trend-following factors, adds interest-rate and credit-spread changes, and includes a public implied-correlation proxy. It is not a replication of the correlation-swap factor used in the Buraschi--Kosowski--Trojani literature \citep{BuraschiKosowskiTrojani2014}. The empirical illustration uses the QAI exchange-traded fund (ETF), a liquid public proxy rather than a hedge fund.
 
-The contribution is an integrated, reproducible comparison rather than a new filtering algorithm: (i) known synthetic exposures permit direct recovery tests under multiple stresses; (ii) an explicitly defined within-path bias measure complements NRMSE; and (iii) a separate portfolio illustration evaluates bootstrap prediction intervals. The results motivate model comparison by objective and scenario rather than a blanket recommendation of one estimator. ``Causal'' below refers only to the timing of the calculations, not to causal identification of economic effects.
+The contribution is an integrated, reproducible comparison rather than a new filtering algorithm: (i) known synthetic exposures permit direct recovery tests under multiple stresses; (ii) linked contributions expose differences between estimated and synthetic-reference attribution; (iii) retrospective portfolio risk is decomposed by strategy; and (iv) a separate portfolio illustration evaluates bootstrap prediction intervals. The results motivate model comparison by objective and scenario rather than a blanket recommendation of one estimator. ``Causal'' below refers only to the timing of the calculations, not to causal identification of economic effects.
 
 \section{Data and factor construction}
 
@@ -80,6 +80,39 @@ where \(Q\) is diagonal and allows each exposure to have a separate drift varian
 For each simulated replication, the variance parameters and state scales are estimated using the 95-month synthetic warm-up, then held fixed while a one-sided Kalman filter processes the evaluation sample. The unsmoothing coefficient continues to be updated from past returns during evaluation. For the empirical QAI illustration, the first 72 aligned months are used for estimation and later states are filtered forward with those fitted parameters. No Rauch--Tung--Striebel smoother is used: it would revise historical estimates using future observations. A filtered estimate for month \(t\) uses that month's return and factors and is therefore available only after they are observed.
 
 The comparison estimator is expanding-window OLS, fit through the month being estimated on the same transformed returns and factors. Both estimators are scored against known synthetic beta paths only after producing estimates. The notebook simulates four stylized fund types; the stress grid focuses specifically on the multi-strategy arbitrage archetype and varies its return smoothing, beta shifts, MKT--CREDIT correlation, and idiosyncratic noise.
+
+\subsection{Monthly and linked return attribution}
+\label{sec:attribution-method}
+
+For the synthetic portfolio, let \(r_{i,t}\) be the observed excess return of strategy \(i\), with fixed monthly weight \(w_i\), and let \(p_t=\sum_i w_i r_{i,t}\). Using the previous month's filtered states and the current month's realized factors, the estimated monthly components are
+\begin{align}
+    \widehat c_{\alpha,t} &= \sum_i w_i\widehat\alpha_{i,t-1}, &
+    \widehat c_{j,t} &= \sum_i w_i\widehat\beta_{i,j,t-1}f_{j,t},\\
+    \widehat c_{u,t} &= p_t-\widehat c_{\alpha,t}-\sum_{j=1}^{8}\widehat c_{j,t}.
+\end{align}
+The first out-of-sample month's lagged state is the final training-month state. Contemporaneous factors are realized inputs, so these are retrospective allocations, not forecasts of the month's return. The unexplained term enforces reconciliation and combines idiosyncratic variation with model error and the difference between observed and transformed returns; it is not a pure estimate of idiosyncratic risk.
+
+The synthetic reference uses the simulator's contemporaneous true alpha and beta paths with the same factor returns and portfolio weights; its unexplained term is defined as the residual against the same observed portfolio return. Estimated and reference allocations thus differ both in estimated-versus-true states and in timing: the estimated states are lagged while the synthetic reference states are contemporaneous. Reconciliation alone is therefore not evidence of correct attribution.
+
+To aggregate an additive monthly component \(c_{k,t}\) over a window, the notebook uses the logarithmic linking method of \citet{Carino1999}. With \(R=\prod_t(1+p_t)-1\), define \(g(x)=\log(1+x)/x\), with \(g(0)=1\). The linked contribution is
+\begin{equation}
+    C_k=\frac{\sum_t c_{k,t}g(p_t)}{g(R)}, \qquad
+    \sum_k C_k=R.
+\end{equation}
+Contributions are expressed in percentage points after multiplying by 100. The notebook applies the same procedure to the full evaluation period and to overlapping 3-, 6-, and 12-month windows. Differences between estimated and reference contributions sum to zero because both sets reconcile to the same return, not because their individual allocations are accurate.
+
+For QAI, the same lagged-state decomposition is applied to transformed excess returns, with an unexplained balancing component; rolling linked figures therefore allocate compounded transformed excess returns, not dividend-adjusted total returns. The model intercept is an estimated regression component, not evidence of manager skill.
+
+\subsection{Strategy dependence and volatility attribution}
+\label{sec:risk-method}
+
+The notebook reports the full-evaluation-sample covariance and correlation matrices of the four observed synthetic strategy excess returns. It annualizes monthly sample covariance by multiplying by 12. To make portfolio risk contributions explicit, this paper additionally applies an Euler decomposition to the \emph{rounded} covariance matrix displayed in the saved notebook figure. For annualized covariance \(\Sigma\), fixed weight vector \(w\), and \(\sigma_p=\sqrt{w'\Sigma w}\), strategy \(i\)'s volatility contribution and share are
+\begin{equation}
+    \operatorname{RC}_i=\frac{w_i(\Sigma w)_i}{\sigma_p},
+    \qquad
+    \operatorname{Share}_i=\frac{w_i(\Sigma w)_i}{w'\Sigma w}.
+\end{equation}
+These contributions sum to \(\sigma_p\) and their shares to one, subject to rounding; a negative contribution indicates an offset to portfolio volatility under this sample covariance. The calculation is derived here from the displayed matrix, not a separate saved notebook output. Both the covariance and these risk contributions are retrospective, sample-specific summaries, not point-in-time risk forecasts. Multiplication by 12 gives the notebook's volatility scaling and does not model serial autocovariances in a compounded multi-month return.
 
 \subsection{Stress-test design and metrics}
 
@@ -170,6 +203,97 @@ Combined severe & 3.046 [2.647, 3.445] & 2.804 [2.471, 3.136] & -0.243 [-0.519, 
 
 The paired results support a limited conclusion: lower NRMSE does not imply lower within-path factor-bias magnitude, and neither estimator dominates every scenario and metric. Detection delay also depends on the factor and stress. Under a \(\pm0.50\) shift, the recorded mean delay conditional on detection is 36.75 months for MKT and 5.40 months for CREDIT; detection rates are 93\% and 100\%, respectively. In the combined severe case, conditional mean delays are 47.68 and 15.89 months, with detection rates of 93\% for both factors. Detection is defined as crossing half the imposed shift for three consecutive months; cases not detected within the evaluation period do not enter the mean delay. These delays caution against interpreting filtered exposures as immediate regime-change alarms. Appendix~\ref{app:paths} displays one illustrative paired-seed path for every scenario; these plots should not be read as replication averages.
 
+\subsection{Synthetic portfolio return attribution}
+\label{sec:portfolio-results}
+
+In the saved 144-month synthetic evaluation, the monthly-rebalanced 70/10/10/10 portfolio compounds to 133.517\% excess return, with a 7.323\% annualized geometric excess return, 9.259\% scaled annualized volatility, and a maximum drawdown of \(-18.406\%\). The reported Sharpe ratio of 0.811 uses the arithmetic mean of monthly excess returns, not the geometric annualized return. These are simulated results before fees, transaction costs, and cash drag.
+
+Table~\ref{tab:linked} compares full-period linked allocations. Both columns reconcile to the same portfolio return, yet the estimated contribution for SMB is 24.756 percentage points against a synthetic reference of 6.674; the unexplained component is 14.732 against 47.406. The differences illustrate that a perfectly reconciling total can mask substantial shifts between components. They reflect the chosen synthetic path, model specification, lagged estimated states versus contemporaneous reference states, and the residual construction described in Section~\ref{sec:attribution-method}; they are not causal economic effects or a replication-wide performance ranking.
+
+\begin{table}[htbp]
+\centering
+\caption{Full-period synthetic portfolio linked excess-return attribution.}
+\label{tab:linked}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Component & Estimated & Synthetic reference & Difference\\
+\midrule
+Alpha & 55.507 & 52.559 & 2.948\\
+MKT & 44.533 & 40.386 & 4.147\\
+SMB & 24.756 & 6.674 & 18.082\\
+BOND & 1.011 & 0.943 & 0.069\\
+CREDIT & 7.031 & 4.494 & 2.536\\
+PTFSBD & 8.120 & -2.135 & 10.255\\
+PTFSFX & -6.343 & -4.605 & -1.738\\
+PTFSCOM & -3.575 & -0.178 & -3.398\\
+CORR & -12.255 & -12.027 & -0.228\\
+Unexplained & 14.732 & 47.406 & -32.673\\
+\midrule
+Total compounded excess return & 133.517 & 133.517 & 0.000\\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\parbox{0.9\textwidth}{\footnotesize Notes: Contributions and differences are in percentage points. Values are independently rounded from the saved notebook output, so displayed differences and sums can differ slightly from arithmetic on rounded entries.}
+\end{table}
+
+Figure~\ref{fig:portfolio-drawdown} shows cumulative return and drawdown contributions by strategy. For each drawdown date, the contribution is linked from the current portfolio high-water mark to that date; positive components offset drawdown and negative components deepen it. These are linked contributions to portfolio return or drawdown, not standalone strategy returns. Appendix~\ref{app:rolling-attribution} gives estimated, reference, and difference panels for all three rolling horizons. Adjacent windows overlap and should not be treated as independent observations.
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth,height=0.76\textheight,keepaspectratio]{paper_figures/portfolio_return_drawdown.png}
+\caption{Synthetic portfolio cumulative excess-return and drawdown contributions by strategy. The black line is the portfolio total; strategy contributions are geometrically linked and sum to it. Drawdown contributions are measured from each current high-water mark. Source: saved notebook output.}
+\label{fig:portfolio-drawdown}
+\end{figure}
+
+\subsection{Synthetic portfolio risk attribution}
+\label{sec:portfolio-risk}
+
+Figure~\ref{fig:dependence} shows the saved synthetic sample's annualized covariance and correlation matrices. Equity long/short and multi-strategy have correlation 0.866, whereas CTA and equity long/short have correlation \(-0.240\). These patterns characterize this simulated sample, whose strategies share factor paths; they should not be generalized to actual funds or future periods.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{paper_figures/portfolio_dependence.png}
+\caption{Retrospective synthetic strategy dependence over the evaluation sample. Covariance is monthly sample covariance scaled by 12, in percentage-points squared per year; correlation is dimensionless. Source: saved notebook output.}
+\label{fig:dependence}
+\end{figure}
+
+Applying Section~\ref{sec:risk-method}'s Euler decomposition to the displayed, rounded covariance matrix gives the approximate volatility contributions in Table~\ref{tab:risk}. The equity long/short allocation accounts for about 83.80\% of scaled portfolio volatility; the CTA contribution is negative because its sample covariance with the rest of the portfolio is negative. The latter is a retrospective diversification effect in this particular synthetic sample, not a guarantee of future protection.
+
+\begin{table}[htbp]
+\centering
+\caption{Approximate synthetic portfolio volatility contributions.}
+\label{tab:risk}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Strategy & Weight (\%) & Volatility contribution (pp) & Share (\%)\\
+\midrule
+Equity long/short & 70 & 7.759 & 83.80\\
+Multi-strategy arbitrage & 10 & 0.932 & 10.07\\
+CTA trend follower & 10 & -0.162 & -1.75\\
+Distressed private credit & 10 & 0.730 & 7.88\\
+\midrule
+Portfolio & 100 & 9.259 & 100.00\\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\parbox{0.9\textwidth}{\footnotesize Notes: Contributions are derived in this paper from the notebook's covariance matrix rounded to three decimals, not directly reported by the notebook. The volatility scaling assumes no cross-month covariance adjustment; figures may not sum exactly because of rounding.}
+\end{table}
+
+\subsection{QAI rolling attribution illustration}
+
+Figure~\ref{fig:qai-attribution} displays QAI's 3-, 6-, and 12-month rolling linked allocations. The black line represents the compounded transformed excess return and the bars allocate it among the lagged intercept, factors, and unexplained component. The factor and intercept contributions vary with the chosen window and specification. Since the sample consists of unadjusted close-to-close prices, the plot is not a dividend-adjusted total-return attribution. The transformation, residual balancing, and overlapping windows also limit inference; QAI is not an actual hedge-fund series.
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth,height=0.76\textheight,keepaspectratio]{paper_figures/qai_rolling_attribution.png}
+\caption{QAI proxy: rolling 3-, 6-, and 12-month linked attribution of transformed excess returns. The bars include an unexplained balancing component and sum to the black total line. Source: saved notebook output, cropped to the rolling panels. The underlying close prices are not dividend-adjusted; windows overlap.}
+\label{fig:qai-attribution}
+\end{figure}
+
 \subsection{QAI rolling residual diagnostics}
 
 \begin{table}[htbp]
@@ -215,6 +339,8 @@ Across 97 overlapping 12-month origins, realized portfolio returns fell inside n
 
 The experiment demonstrates why evaluation should separate overall recovery error from within-path factor-bias magnitude. Expanding OLS is competitive and often lower in aggregate NRMSE, while the state-space estimator can reduce the latter bias measure and performs better on mean NRMSE in the large beta-shift scenario. But the bias-magnitude advantages are not universal, and the combined severe scenario reverses the point-estimate ranking. Since the outcomes are generated from one stylized simulation design, these are conditional recovery results, not evidence that a Kalman filter is generally superior for fund attribution.
 
+The attribution example adds a separate caution: exact reconciliation does not verify how accurately returns have been allocated across factors. The estimated and synthetic-reference columns must agree in total because each contains a balancing residual, yet their individual components can differ materially. The volatility decomposition also depends on the selected weights and evaluation-period covariance; it is not a forecast of portfolio risk.
+
 The QAI exercise is useful as a pipeline illustration but does not validate the method on hedge funds. The series is liquid and publicly traded, its saved return construction omits distributions, and the reported final AR(1) smoothing coefficient is zero; the saved summary does not establish that earlier coefficients were also zero. The factors are downloaded in their latest available vintage rather than from point-in-time archives. Thus historical provider revisions, release delays, and the actual information set available to an investor are not modeled.
 
 Factor exposures in a returns-based regression are conditional associations. They do not identify causal sources of return, prove alpha, or substitute for holdings-level attribution. The factor set also includes yield changes and an implied-correlation index change, not solely investable factor returns. In particular, \texttt{CORR} is not the correlation-swap factor studied by Buraschi, Kosowski, and Trojani \citep{BuraschiKosowskiTrojani2014}. Factor collinearity and the short 95-month calibration window may make exposure estimates sensitive to specification and sampling error.
@@ -233,10 +359,10 @@ Several steps are necessary before submission as an empirical research paper:
 
 \section{Conclusion}
 
-This project supplies a past-only implementation and synthetic test harness for time-varying factor attribution under return smoothing. Its saved results show a within-path bias--error trade-off rather than a universal estimator winner, expose weak interval coverage in one synthetic bootstrap exercise, and provide exploratory residual diagnostics for a public ETF price-return proxy. Extending these findings to actual hedge funds requires point-in-time fund-level validation and a broader set of model and stress specifications.
+This project supplies a past-only implementation and synthetic test harness for time-varying factor attribution under return smoothing. The synthetic portfolio illustrates how linked factor contributions and strategy-level risk can be analyzed, but also how exact reconciliation can hide differences from a synthetic reference. The saved results show a within-path bias--error trade-off rather than a universal estimator winner, and weak interval coverage in one synthetic bootstrap exercise. Extending these findings to actual hedge funds requires point-in-time fund-level validation and a broader set of model and stress specifications.
 
 \section*{Data and code availability}
-The accompanying notebook, source documentation, and manuscript figures are available in the \href{https://github.com/KennethY319/Dynamic-Hedge-Fund-Attribution-under-Illiquidity-and-Regime-Shifts-Eight-Factor-Kalman-Model}{project repository}. The tables and figures in this draft refer to the saved notebook outputs, not a new independent rerun. Public factor data and QAI prices are downloaded from the providers described in the accompanying README; subsequent provider revisions may change the results. The seven path and diagnostic images are exported from those saved outputs, and the stress-summary figure is redrawn from the saved numerical summary. They are static snapshots and should be refreshed if the underlying analysis changes.
+The accompanying notebook, source documentation, and manuscript figures are available in the \href{https://github.com/KennethY319/Dynamic-Hedge-Fund-Attribution-under-Illiquidity-and-Regime-Shifts-Eight-Factor-Kalman-Model}{project repository}. The tables and figures in this draft refer to the saved notebook outputs, not a new independent rerun. Public factor data and QAI prices are downloaded from the providers described in the accompanying README; subsequent provider revisions may change the results. Most figures reproduce saved notebook images; the QAI rolling figure is cropped to exclude price-return panels, and the stress-summary figure is redrawn from saved numerical output. The volatility decomposition in Table~\ref{tab:risk} is calculated separately from the displayed rounded covariance matrix. These are static snapshots and should be refreshed if the underlying analysis changes.
 
 \clearpage
 \appendix
@@ -278,6 +404,33 @@ Figures~\ref{fig:paths1}--\ref{fig:paths5} reproduce the notebook's first-seed p
 \includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{paper_figures/stress_paths_5.png}
 \caption{Representative synthetic beta paths: idiosyncratic noise multiplier 2.5 and combined severe stress.}
 \label{fig:paths5}
+\end{figure}
+
+\clearpage
+\section{Rolling synthetic portfolio attribution}
+\label{app:rolling-attribution}
+
+Figures~\ref{fig:portfolio-3m}--\ref{fig:portfolio-12m} show estimated and synthetic-reference linked return contributions over overlapping 3-, 6-, and 12-month windows. The third panel in each figure shows the estimated-minus-reference component differences. The reference uses contemporaneous synthetic states, whereas the estimates use lagged filtered states; the residual reconciles each set to the observed synthetic portfolio return.
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth,height=0.76\textheight,keepaspectratio]{paper_figures/portfolio_attribution_3m.png}
+\caption{Synthetic portfolio: rolling 3-month linked attribution and estimated-minus-reference differences. The black line is compounded portfolio excess return; the windows overlap. Source: saved notebook output.}
+\label{fig:portfolio-3m}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth,height=0.76\textheight,keepaspectratio]{paper_figures/portfolio_attribution_6m.png}
+\caption{Synthetic portfolio: rolling 6-month linked attribution and estimated-minus-reference differences. The black line is compounded portfolio excess return; the windows overlap. Source: saved notebook output.}
+\label{fig:portfolio-6m}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth,height=0.76\textheight,keepaspectratio]{paper_figures/portfolio_attribution_12m.png}
+\caption{Synthetic portfolio: rolling 12-month linked attribution and estimated-minus-reference differences. The black line is compounded portfolio excess return; the windows overlap. Source: saved notebook output.}
+\label{fig:portfolio-12m}
 \end{figure}
 
 \clearpage
